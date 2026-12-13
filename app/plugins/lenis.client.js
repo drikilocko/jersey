@@ -10,7 +10,37 @@ export default defineNuxtPlugin(() => {
     syncTouch: false,     // le tactile garde le défilement natif (plus naturel sur téléphone)
     gestureOrientation: 'vertical',
     anchors: false,       // les ancres sont gérées dans useScroll (décalage du header)
+    // Section 1 → 2 en un seul geste (molette, pavé tactile, doigt)
+    virtualScroll: data => heroSnap(data),
   })
+
+  // ---- Section 1 : un coup de défilement suffit pour passer à la section 2 (et inversement) ----
+  let snapping = false
+  function heroSnap({ deltaY, event }) {
+    const s2 = document.getElementById('section2')
+    if (!s2) return true // pas sur l'accueil (checkout…)
+    const end = s2.offsetTop
+    const y = lenis.animatedScroll
+    if (snapping) {
+      if (event.cancelable) event.preventDefault()
+      return false
+    }
+    if (Math.abs(deltaY) < 2) return true
+    let target = null
+    if (deltaY > 0 && y < end - 4) target = end // vers le bas depuis la section 1
+    else if (deltaY < 0 && y > 4 && y <= end + 4) target = 0 // vers le haut depuis le début de la section 2
+    if (target === null) return true
+    if (event.cancelable) event.preventDefault()
+    snapping = true
+    lenis.scrollTo(target, {
+      duration: 1.5,
+      easing: t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+      lock: true,
+      force: true,
+      onComplete: () => { setTimeout(() => { snapping = false }, 250) },
+    })
+    return false
+  }
 
   function raf(time) {
     lenis.raf(time)
